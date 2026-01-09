@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>요일 감정 그래프</title>
+  <style>
+    :root {
+      --bg1: #f5f7ff;
+      --bg2: #fff0f6;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #6366f1;
+      --shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      color: var(--text);
+    }
+
+    header {
+      padding: 32px 20px 10px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 2.2rem;
+      letter-spacing: -0.5px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .step-title {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      padding: 10px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: transform 0.1s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 15px rgba(99, 102, 241, 0.15);
+    }
+
+    .day-btn {
+      background: #eef2ff;
+      color: #3730a3;
+    }
+
+    .day-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .emotion-btn {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .emotion-btn.active {
+      background: #fef3c7;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      background: #111827;
+      color: #fff;
+    }
+
+    .action-btn.secondary {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .selection-info {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    .graph-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 280px;
+      border-radius: 12px;
+      background: #f9fafb;
+    }
+
+    .status-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .status-item {
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>요일 감정 그래프</h1>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="step-title">Step 1: 요일 선택</div>
+      <div class="btn-row" id="dayButtons"></div>
+      <div class="selection-info" id="selectedDayInfo">선택한 요일: 없음</div>
+    </section>
+
+    <section class="card">
+      <div class="step-title">Step 2: 감정 선택</div>
+      <div class="btn-row" id="emotionButtons"></div>
+      <div class="legend">
+        <span>😊 매우 좋음 = 5</span>
+        <span>🙂 좋음 = 4</span>
+        <span>😐 보통 = 3</span>
+        <span>🙁 나쁨 = 2</span>
+        <span>😫 매우 나쁨 = 1</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="actions">
+        <button class="action-btn" id="resetBtn">초기화</button>
+        <button class="action-btn secondary" id="sampleBtn">예시 채우기</button>
+      </div>
+    </section>
+
+    <section class="card graph-wrap">
+      <div class="step-title">감정 그래프</div>
+      <canvas id="emotionCanvas"></canvas>
+      <div class="status-list" id="statusList"></div>
+    </section>
+  </main>
+
+  <script>
+    const days = [
+      { key: "mon", label: "월" },
+      { key: "tue", label: "화" },
+      { key: "wed", label: "수" },
+      { key: "thu", label: "목" },
+      { key: "fri", label: "금" },
+      { key: "sat", label: "토" },
+      { key: "sun", label: "일" },
+    ];
+
+    const emotions = [
+      { label: "매우 좋음", value: 5, emoji: "😊" },
+      { label: "좋음", value: 4, emoji: "🙂" },
+      { label: "보통", value: 3, emoji: "😐" },
+      { label: "나쁨", value: 2, emoji: "🙁" },
+      { label: "매우 나쁨", value: 1, emoji: "😫" },
+    ];
+
+    const storageKey = "emotionGraphData";
+    let selectedDayKey = null;
+    let data = loadData();
+
+    const dayButtons = document.getElementById("dayButtons");
+    const emotionButtons = document.getElementById("emotionButtons");
+    const selectedDayInfo = document.getElementById("selectedDayInfo");
+    const statusList = document.getElementById("statusList");
+    const canvas = document.getElementById("emotionCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function loadData() {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === "object") {
+            return parsed;
+          }
+        } catch (error) {
+          return {};
+        }
+      }
+      return {};
+    }
+
+    function saveData() {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+    }
+
+    function renderDayButtons() {
+      dayButtons.innerHTML = "";
+      days.forEach((day) => {
+        const btn = document.createElement("button");
+        btn.textContent = day.label;
+        btn.className = "day-btn";
+        if (selectedDayKey === day.key) {
+          btn.classList.add("active");
+        }
+        btn.addEventListener("click", () => {
+          selectedDayKey = day.key;
+          updateSelectedDayInfo();
+          renderDayButtons();
+        });
+        dayButtons.appendChild(btn);
+      });
+    }
+
+    function renderEmotionButtons() {
+      emotionButtons.innerHTML = "";
+      emotions.forEach((emotion) => {
+        const btn = document.createElement("button");
+        btn.textContent = `${emotion.emoji} ${emotion.label}`;
+        btn.className = "emotion-btn";
+        if (selectedDayKey && data[selectedDayKey] === emotion.value) {
+          btn.classList.add("active");
+        }
+        btn.addEventListener("click", () => {
+          if (!selectedDayKey) {
+            alert("먼저 요일을 선택해 주세요!");
+            return;
+          }
+          data[selectedDayKey] = emotion.value;
+          saveData();
+          renderEmotionButtons();
+          renderStatusList();
+          drawGraph();
+        });
+        emotionButtons.appendChild(btn);
+      });
+    }
+
+    function updateSelectedDayInfo() {
+      const dayLabel = days.find((day) => day.key === selectedDayKey)?.label || "없음";
+      selectedDayInfo.textContent = `선택한 요일: ${dayLabel}`;
+    }
+
+    function renderStatusList() {
+      statusList.innerHTML = "";
+      days.forEach((day) => {
+        const item = document.createElement("div");
+        item.className = "status-item";
+        const value = data[day.key];
+        if (value) {
+          const emotion = emotions.find((e) => e.value === value);
+          item.textContent = `${day.label}: ${emotion.emoji} ${emotion.label}`;
+        } else {
+          item.textContent = `${day.label}: 미선택`;
+        }
+        statusList.appendChild(item);
+      });
+    }
+
+    function setupCanvasSize() {
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * ratio;
+      canvas.height = canvas.clientHeight * ratio;
+      ctx.scale(ratio, ratio);
+    }
+
+    function drawGraph() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      setupCanvasSize();
+
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const padding = 40;
+
+      ctx.fillStyle = "#f9fafb";
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 5; i++) {
+        const y = padding + ((5 - i) / 4) * (height - padding * 2);
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(width - padding, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "12px sans-serif";
+      for (let i = 1; i <= 5; i++) {
+        const y = padding + ((5 - i) / 4) * (height - padding * 2);
+        ctx.fillText(String(i), 10, y + 4);
+      }
+
+      const step = (width - padding * 2) / (days.length - 1);
+
+      ctx.strokeStyle = "#6366f1";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let started = false;
+      days.forEach((day, index) => {
+        const value = data[day.key];
+        if (value) {
+          const x = padding + step * index;
+          const y = padding + ((5 - value) / 4) * (height - padding * 2);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        } else {
+          started = false;
+        }
+      });
+      ctx.stroke();
+
+      days.forEach((day, index) => {
+        const x = padding + step * index;
+        const value = data[day.key];
+        if (value) {
+          const y = padding + ((5 - value) / 4) * (height - padding * 2);
+          ctx.fillStyle = "#111827";
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#6b7280";
+        ctx.fillText(day.label, x - 6, height - 10);
+      });
+    }
+
+    function handleReset() {
+      data = {};
+      saveData();
+      renderEmotionButtons();
+      renderStatusList();
+      drawGraph();
+    }
+
+    function handleSample() {
+      const sample = {
+        mon: 5,
+        tue: 4,
+        wed: 3,
+        thu: 2,
+        fri: 4,
+        sat: 5,
+        sun: 3,
+      };
+      data = sample;
+      saveData();
+      renderEmotionButtons();
+      renderStatusList();
+      drawGraph();
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", handleReset);
+    document.getElementById("sampleBtn").addEventListener("click", handleSample);
+
+    window.addEventListener("resize", drawGraph);
+
+    renderDayButtons();
+    renderEmotionButtons();
+    updateSelectedDayInfo();
+    renderStatusList();
+    drawGraph();
+  </script>
+</body>
+</html>
